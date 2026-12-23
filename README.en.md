@@ -78,12 +78,12 @@ opencode serve (agent)  ·  MCP tools & connectors  ·  jarvis-native (C#: UI Au
 ## Install
 
 ### Option A — installer
-Download **[Jarvis-Installer.exe](https://github.com/madonchik123/jarvis-agent/releases/latest/download/Jarvis-Installer.exe)** (≈ 0.3 MB) and run it: the branded installer fetches the latest version, verifies its checksum and installs it — one “Install” button. Offline, or if anything goes wrong, use the full `Jarvis-Setup-x.y.z.exe` from **[Releases](https://github.com/madonchik123/jarvis-agent/releases)**. The installers are unsigned, so Windows SmartScreen may warn: *More info → Run anyway*. Everything it needs ships inside (opencode, the C# engine, the VC++ runtime for Piper); the speech models (~530 MB) download by themselves on first launch with no clicks: progress shows in the setup window, you can use Jarvis meanwhile, and a dropped connection is retried. After that the app updates itself: a Jarvis window shows the new version, downloads it and restarts silently (with your consent).
+Download **[Jarvis-Installer.exe](https://github.com/k1run9/jarvis/releases/latest/download/Jarvis-Installer.exe)** (≈ 0.3 MB) and run it: the branded installer fetches the latest version, verifies its checksum and installs it — one “Install” button. Offline, or if anything goes wrong, use the full `Jarvis-Setup-x.y.z.exe` from **[Releases](https://github.com/k1run9/jarvis/releases)**. The installers are unsigned, so Windows SmartScreen may warn: *More info → Run anyway*. Everything it needs ships inside (opencode, the C# engine, the VC++ runtime for Piper); the speech models (~530 MB) download by themselves on first launch with no clicks: progress shows in the setup window, you can use Jarvis meanwhile, and a dropped connection is retried. After that the app updates itself: a Jarvis window shows the new version, downloads it and restarts silently (with your consent).
 
 ### Option B — from source
 ```bash
-git clone https://github.com/madonchik123/jarvis-agent.git
-cd jarvis-agent
+git clone https://github.com/k1run9/jarvis.git
+cd jarvis
 npm install
 npm run native     # builds resources/native/jarvis-native.exe (C#)
 npm run models     # core speech models (~350 MB) into %APPDATA%\Jarvis\models  (or let the in-app first-run setup do it)

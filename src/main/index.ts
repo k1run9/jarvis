@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen,
 import { join } from 'path'
 import { existsSync, writeFileSync, mkdirSync, readFileSync, statfsSync } from 'fs'
 import { cpus, freemem, totalmem } from 'os'
-import { IPC, DEFAULT_SETTINGS, type Settings, type SetupProgress, type ChatItem } from '../shared/types'
+import { IPC, DEFAULT_SETTINGS, UPDATE_REPO, type Settings, type SetupProgress, type ChatItem } from '../shared/types'
 import { Assistant } from './assistant'
 import { CalendarStore, NotesStore, dataDir } from './store'
 import { listAssets, installAsset } from './models'
@@ -180,7 +180,7 @@ function createHud() {
     focusable: false,
     hasShadow: false,
     show: false,
-    webPreferences: { preload: preloadPath(), backgroundThrottling: true }
+    webPreferences: { preload: preloadPath(), backgroundThrottling: false }
   })
   hudWin.setAlwaysOnTop(true, 'screen-saver')
   hudWin.setIgnoreMouseEvents(true, { forward: true })
@@ -302,7 +302,6 @@ function applySettings(patch: Partial<Settings>) {
   if ((patch.permissionMode && patch.permissionMode !== before.permissionMode) || (patch.cwd !== undefined && patch.cwd !== before.cwd) || (patch.customProvider && JSON.stringify(patch.customProvider) !== JSON.stringify(before.customProvider)) || (patch.connectors && JSON.stringify(patch.connectors) !== JSON.stringify(before.connectors)))
     void assistant.opencode.restart()
   if (patch.autoUpdate) updater.setMode(patch.autoUpdate)
-  if (patch.updateRepo !== undefined) updater.setRepo(patch.updateRepo)
   if (patch.hotkey !== undefined) registerHotkey()
   if (patch.autoStart !== undefined) applyAutoStart()
   if (patch.hudCorner) {
@@ -365,10 +364,21 @@ function wireIpc() {
   ipcMain.handle(IPC.memoryPin, (_e, id: string, pinned: boolean) => assistant.memory.pin(id, pinned))
   ipcMain.handle(IPC.habitsList, () => assistant.habits.suggest())
   ipcMain.handle(IPC.habitsDismiss, (_e, text: string) => assistant.habits.dismiss(String(text)))
-  ipcMain.handle(IPC.backgroundsList, () => listBackgrounds())
+  ipcMain.handle(IPC.backgroundsList, () => {
+    const s = assistant.settings()
+    return listBackgrounds({ hidden: s.removedBackgrounds, preferred: [s.activeBackground, ...s.backgrounds.map((b) => b.file)] })
+  })
   ipcMain.handle(IPC.backgroundsRead, (_e, file: string) => readBackground(String(file)))
   ipcMain.handle(IPC.backgroundsPick, () => pickBackground())
-  ipcMain.handle(IPC.backgroundsRemove, (_e, file: string) => removeBackground(String(file)))
+  ipcMain.handle(IPC.backgroundsRemove, (_e, file: string) => {
+    const name = String(file || '')
+    const res = removeBackground(name)
+    if (res.hidden) {
+      const s = assistant.settings()
+      assistant.settingsStore.set({ removedBackgrounds: [...new Set([...s.removedBackgrounds, name])] })
+    }
+    return res.ok
+  })
 
   const calendar = new CalendarStore()
   ipcMain.handle(IPC.calendar, () => calendar.list())
@@ -705,10 +715,10 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'audioCapture', 'clipboard-sanitized-write'].includes(permission)))
   session.defaultSession.setPermissionCheckHandler(() => true)
   assistant = new Assistant()
-  ensureBackgrounds()
+  const s0 = assistant.settings()
+  ensureBackgrounds(s0.removedBackgrounds)
   {
     // the same photo imported twice shows twice in the gallery: keep one copy and point the settings at it
-    const s0 = assistant.settings()
     const removed = dedupeBackgrounds([s0.activeBackground, ...s0.backgrounds.map((b) => b.file)])
     if (removed.length) {
       const backgrounds = s0.backgrounds.filter((b) => !removed.includes(b.file))
@@ -727,7 +737,7 @@ app.whenReady().then(async () => {
   applyAutoStart()
   await assistant.init()
   void autoInstall()
-  updater.init(assistant.settings().autoUpdate, assistant.settings().updateRepo)
+  updater.init(assistant.settings().autoUpdate, UPDATE_REPO)
   updater.on('state', (st) => broadcast('update:changed', st))
   if (process.env.JARVIS_TEST_WAIT) {
     await new Promise((r) => setTimeout(r, 4000))
@@ -763,7 +773,7 @@ app.whenReady().then(async () => {
       updater.state = { ...updater.state, ...p }
       updater.emit('state', updater.state)
     }
-    set({ status: 'available', version: '1.3.0', notes: '- Новый установщик\n- Окно обновлений в стиле Jarvis\n- Обновления ставятся тихо' })
+    set({ status: 'available', version: '1.3.1', notes: '- Новый установщик\n- Окно обновлений в стиле Jarvis\n- Обновления ставятся тихо' })
     const snap = async (name: string) => {
       await new Promise((r) => setTimeout(r, 700))
       const img = await updateWin?.webContents.capturePage()

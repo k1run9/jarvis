@@ -279,8 +279,8 @@ export function Orb({ state, size = 360, accent, compact }: Props) {
       ctx.globalCompositeOperation = 'source-over'
       schedule()
     }
-    // Idle costs almost nothing: full frame rate only while the orb is doing something; ~8 fps otherwise,
-    // and next to nothing while the window is hidden.
+    // Idle keeps a calm 30 fps instead of a choppy 8, full frame rate while the orb is doing something, and next to
+    // nothing while the window is hidden. requestAnimationFrame pauses by itself when the window is not painted.
     const schedule = () => {
       const st = stateRef.current
       const active = st !== 'idle' || S.lvl > 0.01 || S.pulse > 0.01 || S.energy > 0.4
@@ -289,7 +289,7 @@ export function Orb({ state, size = 360, accent, compact }: Props) {
         return
       }
       if (active) raf = requestAnimationFrame(frame)
-      else timer = window.setTimeout(() => frame(performance.now()), 120)
+      else timer = window.setTimeout(() => frame(performance.now()), 33)
     }
     schedule()
     return () => {

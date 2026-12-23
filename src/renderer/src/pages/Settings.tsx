@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { Bot, Plug, Download, Eye, Info, Mic, SlidersHorizontal, Cpu, Volume2, X, Check, Palette, Image as ImageIcon, Trash2, Plus } from 'lucide-react'
 import type { BackgroundEntry, Settings, UpdateState } from '@shared/types'
+import { UPDATE_REPO } from '@shared/types'
 import { api, IPC } from '../api'
 import { useApp, useT } from '../store'
 import { ProviderPanel, openUrl } from '../components/ProviderPanel'
@@ -151,7 +152,8 @@ function AppearanceTab() {
   }
   const update = (file: string, p: Partial<BackgroundEntry>) => patch({ backgrounds: s.backgrounds.map((b) => (b.file === file ? { ...b, ...p } : b)) })
   const remove = async (f: BgFile) => {
-    if (!f.builtin) await api.invoke(IPC.backgroundsRemove, f.file)
+    // shipped photos are hidden by the main process (it records them), imported ones are deleted from disk
+    await api.invoke(IPC.backgroundsRemove, f.file)
     patch({ backgrounds: s.backgrounds.filter((b) => b.file !== f.file), ...(s.activeBackground === f.file ? { activeBackground: '' } : {}) })
     void load()
   }
@@ -702,15 +704,7 @@ export function SettingsPage() {
                   />
                 </Row>
                 <Row label={t('upd.repo')} hint={t('upd.repoHint')}>
-                  <input
-                    className="input"
-                    defaultValue={s.updateRepo}
-                    placeholder="owner/repo"
-                    onBlur={(e) => {
-                      const v = e.target.value.trim()
-                      if (v && v !== s.updateRepo) patch({ updateRepo: v })
-                    }}
-                  />
+                  <input className="input" value={UPDATE_REPO} readOnly aria-readonly="true" title={t('upd.repoHint')} />
                 </Row>
               </Group>
             )}

@@ -47,6 +47,6 @@ export const DECK: DeckSpec = {
     { layout: 'timeline', title: 'Как это работает', steps: [{ title: 'Слушает', text: 'локальное распознавание' }, { title: 'Думает', text: 'агент opencode' }, { title: 'Делает', text: 'окна, файлы, документы' }] },
     { layout: 'table', title: 'Сравнение', header: ['', 'Jarvis', 'Обычный ассистент'], rows: [['Управляет ПК', 'да', 'нет'], ['Документы', 'да', 'частично']] },
     { layout: 'quote', quote: 'Иногда нужно бежать, прежде чем научишься ходить.', author: 'Тони Старк' },
-    { layout: 'closing', subtitle: 'github.com/madonchik123/jarvis-agent' }
+    { layout: 'closing', subtitle: 'github.com/k1run9/jarvis' }
   ]
 }

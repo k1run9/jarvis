@@ -145,11 +145,16 @@ export interface Settings {
   backgrounds: BackgroundEntry[]
   /** file name of the active photo ('' = none) */
   activeBackground: string
+  /** shipped photos the user deleted from the gallery; they are not copied back on the next start */
+  removedBackgrounds: string[]
   /** HUD orb size in px (collapsed mode) */
   hudOrbSize: number
   /** hide the HUD orb entirely (subtitles stay) */
   hudOrbHidden: boolean
 }
+
+/** The one GitHub repository Jarvis updates from; the UI only shows it, it cannot be edited. */
+export const UPDATE_REPO = 'k1run9/jarvis'
 
 export const DEFAULT_SETTINGS: Settings = {
   apiKey: '',
@@ -181,7 +186,7 @@ export const DEFAULT_SETTINGS: Settings = {
   agentIdleMinutes: 10,
   freeBlocked: {},
   autoUpdate: 'ask',
-  updateRepo: 'k1run9/jarvis',
+  updateRepo: UPDATE_REPO,
   visionModel: 'auto',
   cloneOffered: false,
   voiceMode: 'server',
@@ -208,6 +213,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceTone: 'neutral',
   backgrounds: [],
   activeBackground: '',
+  removedBackgrounds: [],
   hudOrbSize: 150,
   hudOrbHidden: false
 }

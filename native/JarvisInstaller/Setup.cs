@@ -23,7 +23,7 @@ namespace JarvisInstaller
     /// <summary>Download → verify → silent install of the regular Jarvis package (which keeps auto-update working).</summary>
     internal static class Setup
     {
-        public const string Repo = "https://github.com/madonchik123/jarvis-agent";
+        public const string Repo = "https://github.com/k1run9/jarvis";
         public const long InstalledBytes = 1_080_000_000; // ~1 GB unpacked (app + agent + engine), for the progress bar
 
         static Setup()

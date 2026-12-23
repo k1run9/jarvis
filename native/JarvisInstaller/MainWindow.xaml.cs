@@ -115,7 +115,7 @@ namespace JarvisInstaller
             {
                 // the real latest version when online, so screenshots show what users get
                 try { rel = await Task.Run(() => Setup.Latest()); }
-                catch { rel = new Release { Version = "1.3.0", File = "Jarvis-Setup-1.3.0.exe", Size = 300_485_887 }; }
+                catch { rel = new Release { Version = "1.3.1", File = "Jarvis-Setup-1.3.1.exe", Size = 300_485_887 }; }
             }
             else if (payload != null && File.Exists(payload))
             {

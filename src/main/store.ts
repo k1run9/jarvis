@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { EventEmitter } from 'events'
-import { DEFAULT_SETTINGS, type CalendarEvent, type MemoryItem, type NoteDoc, type Routine, type Settings, type Thread, type ThreadState } from '../shared/types'
+import { DEFAULT_SETTINGS, UPDATE_REPO, type CalendarEvent, type MemoryItem, type NoteDoc, type Routine, type Settings, type Thread, type ThreadState } from '../shared/types'
 
 export const dataDir = () => app.getPath('userData')
 
@@ -40,13 +40,28 @@ class JsonStore<T> extends EventEmitter {
 export class SettingsStore extends JsonStore<Settings> {
   constructor() {
     super(join(dataDir(), 'settings.json'), { ...DEFAULT_SETTINGS })
-    this.data = { ...DEFAULT_SETTINGS, ...this.data, character: { ...DEFAULT_SETTINGS.character, ...this.data.character } }
+    // old builds appended the same photo to the gallery again and again; keep one entry per file name
+    const seen = new Set<string>()
+    const backgrounds = (Array.isArray(this.data.backgrounds) ? this.data.backgrounds : []).filter((b) => {
+      if (!b?.file || seen.has(b.file)) return false
+      seen.add(b.file)
+      return true
+    })
+    this.data = {
+      ...DEFAULT_SETTINGS,
+      ...this.data,
+      backgrounds,
+      removedBackgrounds: [...new Set(this.data.removedBackgrounds ?? [])],
+      // the update source is fixed; an old settings.json cannot point the updater somewhere else
+      updateRepo: UPDATE_REPO,
+      character: { ...DEFAULT_SETTINGS.character, ...this.data.character }
+    }
   }
   get(): Settings {
     return this.data
   }
   set(patch: Partial<Settings>): Settings {
-    this.data = { ...this.data, ...patch }
+    this.data = { ...this.data, ...patch, updateRepo: UPDATE_REPO }
     this.save()
     return this.data
   }

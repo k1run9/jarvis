@@ -4,6 +4,7 @@ import { createHash } from 'crypto'
 import { basename, extname, join } from 'path'
 import { dataDir } from './store'
 import { resourcePath } from './paths'
+import { uniqueByContent } from '../shared/background-order'
 import type { BackgroundEntry } from '../shared/types'
 
 /**
@@ -32,22 +33,53 @@ function builtinFiles(): string[] {
   }
 }
 
-/** Copies the shipped photos into the data folder once; the settings keep only what the user chose. */
-export function ensureBackgrounds(): void {
+function hashFile(path: string): string | null {
+  try {
+    return createHash('sha256').update(readFileSync(path)).digest('hex')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Copies the shipped photos into the data folder once. A photo the user deleted stays deleted, and a shipped one is
+ * not copied again under a new name when the very same bytes are already in the gallery.
+ */
+export function ensureBackgrounds(hidden: string[] = []): void {
   try {
     mkdirSync(backgroundsDir(), { recursive: true })
+    const hiddenSet = new Set(hidden.map((n) => basename(n)))
+    const have = new Set(imageFiles(backgroundsDir()).map((n) => hashFile(join(backgroundsDir(), n))).filter(Boolean))
     for (const name of builtinFiles()) {
+      if (hiddenSet.has(name)) continue
       const target = join(backgroundsDir(), name)
-      if (!existsSync(target)) copyFileSync(join(resourcePath('backgrounds'), name), target)
+      if (existsSync(target)) continue
+      const source = join(resourcePath('backgrounds'), name)
+      const hash = hashFile(source)
+      if (hash && have.has(hash)) continue
+      copyFileSync(source, target)
+      if (hash) have.add(hash)
     }
   } catch (e) {
     console.error('[backgrounds] failed to install built-ins', e)
   }
 }
 
-export function listBackgrounds(): { file: string; name: string; builtin: boolean }[] {
+/**
+ * The gallery, one tile per photo: hidden files are skipped and byte-identical copies are collapsed into the name the
+ * settings use (or the first one seen).
+ */
+export function listBackgrounds(opts: { hidden?: string[]; preferred?: string[] } = {}): { file: string; name: string; builtin: boolean }[] {
+  const hidden = new Set((opts.hidden ?? []).map((n) => basename(n)))
   const builtin = new Set(builtinFiles())
-  return imageFiles(backgroundsDir())
+  const dir = backgroundsDir()
+  const files = imageFiles(dir).filter((f) => !hidden.has(f))
+  const keep = uniqueByContent(
+    files,
+    (f) => hashFile(join(dir, f)),
+    (opts.preferred ?? []).filter((f) => !hidden.has(f))
+  )
+  return keep
     .map((file) => ({
       file,
       name: basename(file, extname(file)).replace(/[-_]+/g, ' '),
@@ -92,16 +124,20 @@ export async function pickBackground(): Promise<{ file: string; name: string; bu
   }
 }
 
-/** Deletes only imported photos; a shipped one is removed from the gallery by settings, not from disk. */
-export function removeBackground(file: string): boolean {
+/**
+ * Deletes an imported photo from disk. A shipped one is kept on disk and only hidden: `hidden` tells the caller to add
+ * it to the removed list so it does not come back on the next start.
+ */
+export function removeBackground(file: string): { ok: boolean; hidden: boolean } {
   const safe = basename(String(file || ''))
-  if (!safe || builtinFiles().includes(safe)) return true
+  if (!safe) return { ok: false, hidden: false }
+  if (builtinFiles().includes(safe)) return { ok: true, hidden: true }
   const path = join(backgroundsDir(), safe)
   try {
     if (existsSync(path)) unlinkSync(path)
-    return true
+    return { ok: true, hidden: false }
   } catch {
-    return false
+    return { ok: false, hidden: false }
   }
 }
 
