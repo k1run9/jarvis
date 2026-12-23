@@ -1,0 +1,82 @@
+name: Release
+
+# Push a tag like v1.0.0 (or run manually) to build the Windows installer and the portable exe
+# and attach both to a GitHub Release. A push to main also builds and refreshes the release of the current version.
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore binary assets
+        run: node scripts/restore-assets.mjs
+      - run: npm ci
+      - run: npm run native
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package installer and portable
+        run: npx electron-builder --win --x64 --publish never
+      - name: Branded web installer
+        shell: pwsh
+        run: |
+          npm run installer
+          Copy-Item release-installer\Jarvis-Installer.exe release\Jarvis-Installer.exe
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release -Filter '*.exe' | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Out-File -Encoding ascii "release\SHA256SUMS.txt" -Append
+          }
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          $notes = @"
+          ## Jarvis $tag — Windows
+
+          **Download [Jarvis-Installer.exe](https://github.com/${{ github.repository }}/releases/latest/download/Jarvis-Installer.exe)** (≈ 0.3 MB) and run it — it fetches the latest version, verifies it and installs (Windows 10/11 x64).
+          Offline / fallback: **Jarvis-Setup-*.exe** (the full installer; also used by auto-update). Portable: **Jarvis-Portable-*.exe** — one file, no installation.
+          All are unsigned, so SmartScreen may warn: *More info → Run anyway*.
+
+          On first run Jarvis downloads its on-device speech models (~500 MB) by itself. The AI agent works with free OpenCode models — no key, no sign-up.
+          Setup guide, connectors and everything it can do: see the README.
+
+          **Platform support:** Windows only for now — computer use, OCR and window control rely on Windows APIs. macOS/Linux are not supported yet.
+          "@
+          $assets = @((Get-ChildItem release -Filter '*.exe').FullName) + @((Get-ChildItem release -Filter '*.blockmap').FullName) + @('release\latest.yml', 'release\SHA256SUMS.txt')
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release $tag exists, refreshing assets"
+            gh release upload $tag $assets --clobber
+          } else {
+            gh release create $tag $assets --title "Jarvis $tag" --notes "$notes"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+            release/SHA256SUMS.txt
